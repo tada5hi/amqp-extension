@@ -75,6 +75,20 @@
 
 * allways close channel after publishing ([a9b300f](https://github.com/Tada5hi/amqp-extension/commit/a9b300f6ab64d176a656cf9fc485f31a36168a7f))
 
+## [5.2.0](https://github.com/tada5hi/amqp-extension/compare/v5.1.2...v5.2.0) (2026-12-03)
+
+
+### Features
+
+* bound concurrent publish channels and default the publish timeout ([#498](https://github.com/tada5hi/amqp-extension/issues/498)) ([99ce443](https://github.com/tada5hi/amqp-extension/commit/99ce4431a8691734e55e4b385b36fdfa5dfec17d))
+* default publishChannelMax to 256 ([e096fbf](https://github.com/tada5hi/amqp-extension/commit/e096fbf3aa7a341131e8741a2589ca208f83f749))
+
+
+### Bug Fixes
+
+* accept unknown error in channel error listener ([2b1507c](https://github.com/tada5hi/amqp-extension/commit/2b1507c97e634aa61787916f42a20942f478b196))
+* **deps:** bump the minorandpatch group across 1 directory with 10 updates ([#497](https://github.com/tada5hi/amqp-extension/issues/497)) ([ca1b347](https://github.com/tada5hi/amqp-extension/commit/ca1b3473e2ab5e6ec95f9d222cf97b20a4a62242))
+
 ## [5.1.2](https://github.com/tada5hi/amqp-extension/compare/v5.1.1...v5.1.2) (2026-10-16)
 
 
