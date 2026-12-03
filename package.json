@@ -10,12 +10,12 @@
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/Tada5hi/amqp-extension.git"
+        "url": "git+https://github.com/tada5hi/amqp-extension.git"
     },
     "bugs": {
-        "url": "https://github.com/Tada5hi/amqp-extension/issues"
+        "url": "https://github.com/tada5hi/amqp-extension/issues"
     },
-    "homepage": "https://github.com/Tada5hi/amqp-extension#readme",
+    "homepage": "https://github.com/tada5hi/amqp-extension#readme",
     "main": "dist/index.mjs",
     "types": "dist/index.d.mts",
     "exports": {
