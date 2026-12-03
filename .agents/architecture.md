@@ -43,7 +43,7 @@ Every setup function is wrapped in `guard()` (`src/module.ts`), which attaches a
 
 ### 5. One channel per publish
 
-`publish` opens a channel and queues the message right away (`ChannelWrapper.publish`): it is sent only after the setup ran, the per-message `timeout` option (default 30 s, `PUBLISH_TIMEOUT`; `0` disables it) bounds it, and `close()` rejects it. At most `maxPublishChannels` (default 128, `PUBLISH_CHANNEL_LIMIT`) publish and republish channels are open at once per client and its `of()` siblings (`PublishChannelLimiter`, `src/publish/limiter.ts`; `of()` hands it over through the `publishChannelLimiter` context option, so only the constructor sets it); the wait for a slot counts against the timeout. Without the bound, a burst beyond the broker's `channel_max` (2047) never opened the excess channels and those publishes never settled (PrivateAIM/hub#2100). A slot is freed when `close()` is called, not when it settles. The publish is raced against `failure()`, and the channel is closed in `finally` (not awaited, as in `consume`). That is self-healing and needs no shared state. A long-lived publish channel is deliberately avoided: under amqp-connection-manager 5 one rejected declaration would disable it until the connection reconnects. `ponytail:` ceiling: throughput. A shared publish channel was prototyped for #470 and dropped: one bad publish (e.g. an invalid `expiration`) closed it for every concurrent publish, declaring once per connection lost messages to a queue deleted behind the client, and its retry made delivery at-least-once.
+`publish` opens a channel and queues the message right away (`ChannelWrapper.publish`): it is sent only after the setup ran, the per-message `timeout` option (default 30 s, `PUBLISH_TIMEOUT`; `0` disables it) bounds it, and `close()` rejects it. At most `publishChannelMax` (default 128, `PUBLISH_CHANNEL_MAX`) publish and republish channels are open at once per client and its `of()` siblings (`PublishChannelLimiter`, `src/publish/limiter.ts`; `of()` hands it over through the `publishChannelLimiter` context option, so only the constructor sets it); the wait for a slot counts against the timeout, and a publish re-checks the closed state once it has its slot, so a `close()` during the wait rejects it like any pending publish (`CHANNEL_CLOSED`) instead of opening a channel on the closed connection. `publishChannelMax` must be a positive integer (`RangeError`). Without the bound, a burst beyond the broker's `channel_max` (2047) never opened the excess channels and those publishes never settled (PrivateAIM/hub#2100). A slot is freed when `close()` is called, not when it settles. The publish is raced against `failure()`, and the channel is closed in `finally` (not awaited, as in `consume`). That is self-healing and needs no shared state. A long-lived publish channel is deliberately avoided: under amqp-connection-manager 5 one rejected declaration would disable it until the connection reconnects. `ponytail:` ceiling: throughput. A shared publish channel was prototyped for #470 and dropped: one bad publish (e.g. an invalid `expiration`) closed it for every concurrent publish, declaring once per connection lost messages to a queue deleted behind the client, and its retry made delivery at-least-once.
 
 ## Design Patterns
 
@@ -86,7 +86,7 @@ publish(to, data, options?)
   1. Merge options with client publishOptions
   2. Serialize: Buffer as-is · string → utf-8 · anything else → JSON.stringify
   3. planTopology (validation, throws before any channel exists)
-  4. Wait for a publish channel slot (maxPublishChannels), within the timeout (default 30 s)
+  4. Wait for a publish channel slot (publishChannelMax), within the timeout (default 30 s)
   5. createChannel({ setup: guard(assertTopology) }); the message is queued right away (sent after setup)
   6. race(channel.publish(exchange.name || '', to, buffer, { ...options, timeout: rest }), failure()) → boolean; close channel and free the slot (finally)
 
@@ -121,5 +121,5 @@ consume(from, options?, handlers)
 | `exchange`          | `{ type, name?, options? }`. Defaults to the default exchange   |
 | `publishOptions`    | Defaults merged into every `publish`                           |
 | `consumeOptions`    | Defaults merged into every `consume`. Extra fields: `requeueOnFailure`, `prefetchCount`, `queue` and the `QueueOptions` |
-| `maxPublishChannels` | Publish channels open at once, shared with `of()` siblings (default 128) |
-| `publishChannelLimiter` | An `IPublishChannelLimiter` used instead of a new `PublishChannelLimiter(maxPublishChannels)`; `of()` passes its own, and clients on one connection can share one |
+| `publishChannelMax` | Publish channels open at once, shared with `of()` siblings (default 128) |
+| `publishChannelLimiter` | An `IPublishChannelLimiter` used instead of a new `PublishChannelLimiter(publishChannelMax)`; `of()` passes its own, and clients on one connection can share one |

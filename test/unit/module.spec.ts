@@ -780,9 +780,9 @@ describe('src/module: publish channel limit and timeout', () => {
         setImmediate(() => resolve(true)); 
     });
 
-    it('should open at most maxPublishChannels channels at once and settle every publish', async () => {
+    it('should open at most publishChannelMax channels at once and settle every publish', async () => {
         const { state, connection } = createConnection(confirmed);
-        const client = new Client({ connection, maxPublishChannels: 8 });
+        const client = new Client({ connection, publishChannelMax: 8 });
         const sibling = client.of({ type: 'topic', name: 'limited' });
 
         const results = await Promise.all([
@@ -834,7 +834,7 @@ describe('src/module: publish channel limit and timeout', () => {
 
     it('should reject with PUBLISH_TIMEOUT while waiting for a free channel', async () => {
         const { state, connection } = createConnection(() => new Promise(() => {}));
-        const client = new Client({ connection, maxPublishChannels: 1 });
+        const client = new Client({ connection, publishChannelMax: 1 });
 
         // takes the only channel and never settles (a real channel would time it out)
         client.publish('q', 'first', { timeout: 0 }).catch(() => undefined);
@@ -842,4 +842,37 @@ describe('src/module: publish channel limit and timeout', () => {
         await expect(client.publish('q', 'second', { timeout: 50 })).rejects.toMatchObject({ constructor: ClientError, code: 'PUBLISH_TIMEOUT' });
         expect(state.options).toHaveLength(1);
     }, 2000);
+
+    it('should reject a publish waiting for a free channel with CHANNEL_CLOSED once the client closes', async () => {
+        // the first publish holds the only channel until close() rejects it, as amqp-connection-manager does
+        const first = Promise.withResolvers<boolean>();
+        const { state, connection } = createConnection(() => first.promise);
+
+        connection.close = async () => first.reject(new Error('Channel closed'));
+
+        const client = new Client({ connection, publishChannelMax: 1 });
+
+        client.publish('q', 'first', { timeout: 0 }).catch(() => undefined);
+
+        const second = client.publish('q', 'second', { timeout: 0 });
+
+        // the first publish has its channel, the second waits for it
+        await new Promise((resolve) => {
+            setImmediate(resolve); 
+        });
+        expect(state.options).toHaveLength(1);
+
+        await client.close();
+
+        await expect(second).rejects.toMatchObject({ constructor: ClientError, code: 'CHANNEL_CLOSED' });
+        // the waiting publish never opened a channel on the closed connection
+        expect(state.options).toHaveLength(1);
+    }, 2000);
+
+    it.each([0, -1, 1.5, NaN])('should reject publishChannelMax %s', (value) => {
+        const { connection } = createConnection(confirmed);
+
+        expect(() => new Client({ connection, publishChannelMax: value })).toThrow(RangeError);
+        expect(() => new PublishChannelLimiter(value)).toThrow(RangeError);
+    });
 });

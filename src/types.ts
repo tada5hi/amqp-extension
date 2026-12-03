@@ -23,11 +23,11 @@ export type ClientContext = {
      * further publishes wait for a free one, within their timeout. Keep it below the broker's
      * channel_max (2047 per connection by default), which also counts the consume channels.
      *
-     * Default: 128 (PUBLISH_CHANNEL_LIMIT)
+     * Default: 128 (PUBLISH_CHANNEL_MAX)
      */
-    maxPublishChannels?: number,
+    publishChannelMax?: number,
     /**
-     * Bounds the publish channels instead of a new PublishChannelLimiter of maxPublishChannels,
+     * Bounds the publish channels instead of a new PublishChannelLimiter of publishChannelMax,
      * e.g. to share one limit between Clients on the same connection.
      * of() passes its own, so siblings share it.
      */

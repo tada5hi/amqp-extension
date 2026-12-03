@@ -10,7 +10,11 @@ export class PublishChannelLimiter implements IPublishChannelLimiter {
 
     protected waiting : (() => void)[] = [];
 
-    constructor(protected readonly limit: number) {}
+    constructor(protected readonly limit: number) {
+        if (!Number.isSafeInteger(limit) || limit < 1) {
+            throw new RangeError(`The publish channel max must be a positive integer, got ${limit}.`);
+        }
+    }
 
     acquire(timeout: number) : Promise<() => void> {
         return new Promise((resolve, reject) => {

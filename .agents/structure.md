@@ -27,7 +27,7 @@ amqp-extension/
 │   │   ├── types.ts          # Exchange, ExchangeOptions
 │   │   └── utils.ts          # isDefaultExchange()
 │   ├── publish/
-│   │   ├── constants.ts      # PUBLISH_TIMEOUT, PUBLISH_CHANNEL_LIMIT
+│   │   ├── constants.ts      # PUBLISH_TIMEOUT, PUBLISH_CHANNEL_MAX
 │   │   ├── limiter.ts        # PublishChannelLimiter: FIFO slots bounding open publish channels
 │   │   └── types.ts          # PublishOptions, PublishContext, IPublishChannelLimiter
 │   └── queue/

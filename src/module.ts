@@ -26,7 +26,7 @@ import type {
     PublishOptions, 
     RepublishOptions,
 } from './publish';
-import { PUBLISH_CHANNEL_LIMIT, PUBLISH_TIMEOUT, PublishChannelLimiter } from './publish';
+import { PUBLISH_CHANNEL_MAX, PUBLISH_TIMEOUT, PublishChannelLimiter } from './publish';
 import { assertTopology, planTopology } from './queue/utils';
 import type { ClientContext, Connection } from './types';
 import { mergeOptions } from './utils';
@@ -100,7 +100,7 @@ export class Client {
             name: '',
         };
         this.publishChannelLimiter = ctx.publishChannelLimiter ??
-            new PublishChannelLimiter(ctx.maxPublishChannels ?? PUBLISH_CHANNEL_LIMIT);
+            new PublishChannelLimiter(ctx.publishChannelMax ?? PUBLISH_CHANNEL_MAX);
     }
 
     of(exchange: Exchange) : Client {
@@ -291,6 +291,12 @@ export class Client {
         const release = await this.publishChannelLimiter.acquire(timeout);
 
         try {
+            // closed while this publish waited for a slot: reject it like a pending
+            // publish (CHANNEL_CLOSED), without opening a channel on the closed connection
+            if (closed.has(this.connection)) {
+                throw ClientError.channelClosed();
+            }
+
             return await run(timeout > 0 ? Math.max(1, timeout - (Date.now() - started)) : 0);
         } finally {
             release();
