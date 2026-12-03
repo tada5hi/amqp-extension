@@ -2,7 +2,7 @@ import type { AmqpConnectionManagerOptions, connect } from 'amqp-connection-mana
 import type { Options } from 'amqplib';
 import type { ConsumeOptions } from './consume';
 import type { Exchange } from './exchange';
-import type { PublishOptions } from './publish';
+import type { IPublishChannelLimiter, PublishOptions } from './publish';
 
 export type Connection = ReturnType<typeof connect>;
 export type ConnectionOptions = Options.Connect | string;
@@ -27,20 +27,9 @@ export type ClientContext = {
      */
     maxPublishChannels?: number,
     /**
-     * Bounds the publish channels instead of a new Limiter of maxPublishChannels,
+     * Bounds the publish channels instead of a new PublishChannelLimiter of maxPublishChannels,
      * e.g. to share one limit between Clients on the same connection.
      * of() passes its own, so siblings share it.
      */
-    publishChannelLimiter?: ILimiter,
+    publishChannelLimiter?: IPublishChannelLimiter,
 };
-
-/**
- * Bounds how many operations run at once.
- */
-export interface ILimiter {
-    /**
-     * Resolve with a release function once a slot is free.
-     * Reject with ClientError (PUBLISH_TIMEOUT) when none is free within `timeout` ms (0: wait without limit).
-     */
-    acquire(timeout: number): Promise<() => void>;
-}

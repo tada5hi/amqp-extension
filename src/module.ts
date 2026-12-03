@@ -20,11 +20,15 @@ import { ClientError, SerializationError } from './errors';
 import { toError } from './errors/utils';
 import type { Exchange } from './exchange';
 import { ExchangeType } from './exchange';
-import type { PublishContext, PublishOptions, RepublishOptions } from './publish';
-import { PUBLISH_CHANNEL_LIMIT, PUBLISH_TIMEOUT } from './publish';
+import type {
+    IPublishChannelLimiter, 
+    PublishContext, 
+    PublishOptions, 
+    RepublishOptions,
+} from './publish';
+import { PUBLISH_CHANNEL_LIMIT, PUBLISH_TIMEOUT, PublishChannelLimiter } from './publish';
 import { assertTopology, planTopology } from './queue/utils';
-import { Limiter } from './limiter';
-import type { ClientContext, Connection, ILimiter } from './types';
+import type { ClientContext, Connection } from './types';
 import { mergeOptions } from './utils';
 
 // connections closed through Client.close(), shared by of() siblings
@@ -85,7 +89,7 @@ export class Client {
     /**
      * Bounds the channels publish() and republish() open at once, shared with of() siblings.
      */
-    protected readonly publishChannels: ILimiter;
+    protected readonly publishChannelLimiter: IPublishChannelLimiter;
 
     constructor(ctx: ClientContext) {
         this.connection = ctx.connection ?? connect(ctx.connectionOptions, ctx.connectionManagerOptions);
@@ -95,8 +99,8 @@ export class Client {
             type: ExchangeType.DIRECT,
             name: '',
         };
-        this.publishChannels = ctx.publishChannelLimiter ??
-            new Limiter(ctx.maxPublishChannels ?? PUBLISH_CHANNEL_LIMIT);
+        this.publishChannelLimiter = ctx.publishChannelLimiter ??
+            new PublishChannelLimiter(ctx.maxPublishChannels ?? PUBLISH_CHANNEL_LIMIT);
     }
 
     of(exchange: Exchange) : Client {
@@ -104,7 +108,7 @@ export class Client {
             connection: this.connection,
             publishOptions: this.publishOptions,
             consumeOptions: this.consumeOptions,
-            publishChannelLimiter: this.publishChannels,
+            publishChannelLimiter: this.publishChannelLimiter,
             exchange,
         });
     }
@@ -284,7 +288,7 @@ export class Client {
      */
     protected async withPublishChannel<T>(timeout: number, run: (timeout: number) => Promise<T>) : Promise<T> {
         const started = Date.now();
-        const release = await this.publishChannels.acquire(timeout);
+        const release = await this.publishChannelLimiter.acquire(timeout);
 
         try {
             return await run(timeout > 0 ? Math.max(1, timeout - (Date.now() - started)) : 0);

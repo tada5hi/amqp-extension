@@ -34,3 +34,14 @@ export type PublishContext = {
     data: any,
     options?: PublishOptions,
 };
+
+/**
+ * Bounds how many publish channels are open at once.
+ */
+export interface IPublishChannelLimiter {
+    /**
+     * Resolve with a release function once a slot is free.
+     * Reject with ClientError (PUBLISH_TIMEOUT) when none is free within `timeout` ms (0: wait without limit).
+     */
+    acquire(timeout: number): Promise<() => void>;
+}

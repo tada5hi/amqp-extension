@@ -1,11 +1,11 @@
-import { ClientError } from './errors';
-import type { ILimiter } from './types';
+import { ClientError } from '../errors';
+import type { IPublishChannelLimiter } from './types';
 
 /**
- * Bounds how many operations run at once: a slot is handed to the next
- * waiter in order (FIFO) when it is released.
+ * Bounds how many publish channels are open at once: a slot is handed to the
+ * next waiting publish in order (FIFO) when it is released.
  */
-export class Limiter implements ILimiter {
+export class PublishChannelLimiter implements IPublishChannelLimiter {
     protected active = 0;
 
     protected waiting : (() => void)[] = [];

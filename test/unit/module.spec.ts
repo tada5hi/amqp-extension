@@ -22,7 +22,7 @@ import {
     type ConsumeMessage,
     ErrorCode,
     ExchangeType,
-    Limiter,
+    PublishChannelLimiter,
     SerializationError,
     TopologyError,
     isClientError,
@@ -799,7 +799,7 @@ describe('src/module: publish channel limit and timeout', () => {
 
     it('should share one publishChannelLimiter between clients on the same connection', async () => {
         const { state, connection } = createConnection(confirmed);
-        const publishChannelLimiter = new Limiter(8);
+        const publishChannelLimiter = new PublishChannelLimiter(8);
         const a = new Client({ connection, publishChannelLimiter });
         const b = new Client({ connection, publishChannelLimiter });
 
