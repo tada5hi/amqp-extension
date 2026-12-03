@@ -9,8 +9,9 @@ amqp-extension/
 ├── src/
 │   ├── index.ts              # Public barrel: re-exports consume, errors, exchange, module, publish, queue, types
 │   ├── module.ts             # Client class (publish / consume / of)
-│   ├── types.ts              # Connection, ConnectionOptions, ClientContext
+│   ├── types.ts              # Connection, ConnectionOptions, ClientContext, ILimiter
 │   ├── utils.ts              # mergeOptions (smob merger, left priority)
+│   ├── limiter.ts            # Limiter (implements ILimiter): FIFO slots bounding open publish channels
 │   ├── consume/
 │   │   ├── constants.ts      # ConsumeHandlerAnyKey = '$any'
 │   │   ├── types.ts          # ConsumeOptions, ConsumeHandlers, ConsumeContext, ConsumeMessageHandler, Consumer

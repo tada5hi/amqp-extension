@@ -22,6 +22,7 @@ import {
     type ConsumeMessage,
     ErrorCode,
     ExchangeType,
+    Limiter,
     SerializationError,
     TopologyError,
     isClientError,
@@ -792,6 +793,22 @@ describe('src/module: publish channel limit and timeout', () => {
         expect(results).toHaveLength(200);
         expect(results.every((result) => result === true)).toBe(true);
         // of() siblings share the connection, so they share the limit
+        expect(state.max).toBe(8);
+        expect(state.open).toBe(0);
+    });
+
+    it('should share one publishChannelLimiter between clients on the same connection', async () => {
+        const { state, connection } = createConnection(confirmed);
+        const publishChannelLimiter = new Limiter(8);
+        const a = new Client({ connection, publishChannelLimiter });
+        const b = new Client({ connection, publishChannelLimiter });
+
+        const results = await Promise.all([
+            ...Array.from({ length: 100 }, (_, i) => a.publish('q', `${i}`)),
+            ...Array.from({ length: 100 }, (_, i) => b.publish('q', `${i}`)),
+        ]);
+
+        expect(results.every((result) => result === true)).toBe(true);
         expect(state.max).toBe(8);
         expect(state.open).toBe(0);
     });

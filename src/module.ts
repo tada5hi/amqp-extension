@@ -23,8 +23,9 @@ import { ExchangeType } from './exchange';
 import type { PublishContext, PublishOptions, RepublishOptions } from './publish';
 import { PUBLISH_CHANNEL_LIMIT, PUBLISH_TIMEOUT } from './publish';
 import { assertTopology, planTopology } from './queue/utils';
-import type { ClientContext, Connection, Limiter } from './types';
-import { createLimiter, mergeOptions } from './utils';
+import { Limiter } from './limiter';
+import type { ClientContext, Connection, ILimiter } from './types';
+import { mergeOptions } from './utils';
 
 // connections closed through Client.close(), shared by of() siblings
 const closed = new WeakSet<Connection>();
@@ -83,10 +84,8 @@ export class Client {
 
     /**
      * Bounds the channels publish() and republish() open at once, shared with of() siblings.
-     *
-     * @internal
      */
-    protected publishChannels: Limiter;
+    protected readonly publishChannels: ILimiter;
 
     constructor(ctx: ClientContext) {
         this.connection = ctx.connection ?? connect(ctx.connectionOptions, ctx.connectionManagerOptions);
@@ -96,20 +95,18 @@ export class Client {
             type: ExchangeType.DIRECT,
             name: '',
         };
-        this.publishChannels = createLimiter(ctx.maxPublishChannels ?? PUBLISH_CHANNEL_LIMIT);
+        this.publishChannels = ctx.publishChannelLimiter ??
+            new Limiter(ctx.maxPublishChannels ?? PUBLISH_CHANNEL_LIMIT);
     }
 
     of(exchange: Exchange) : Client {
-        const client = new Client({
+        return new Client({
             connection: this.connection,
             publishOptions: this.publishOptions,
             consumeOptions: this.consumeOptions,
+            publishChannelLimiter: this.publishChannels,
             exchange,
         });
-
-        client.publishChannels = this.publishChannels;
-
-        return client;
     }
 
     /**

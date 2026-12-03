@@ -26,17 +26,21 @@ export type ClientContext = {
      * Default: 128 (PUBLISH_CHANNEL_LIMIT)
      */
     maxPublishChannels?: number,
+    /**
+     * Bounds the publish channels instead of a new Limiter of maxPublishChannels,
+     * e.g. to share one limit between Clients on the same connection.
+     * of() passes its own, so siblings share it.
+     */
+    publishChannelLimiter?: ILimiter,
 };
 
 /**
  * Bounds how many operations run at once.
- *
- * @internal
  */
-export type Limiter = {
+export interface ILimiter {
     /**
      * Resolve with a release function once a slot is free.
      * Reject with ClientError (PUBLISH_TIMEOUT) when none is free within `timeout` ms (0: wait without limit).
      */
-    acquire: (timeout: number) => Promise<() => void>,
-};
+    acquire(timeout: number): Promise<() => void>;
+}

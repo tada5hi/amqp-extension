@@ -8,6 +8,7 @@
 export * from './consume';
 export * from './errors';
 export * from './exchange';
+export * from './limiter';
 export * from './module';
 export * from './publish';
 export * from './queue';
