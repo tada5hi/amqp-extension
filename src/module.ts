@@ -8,6 +8,7 @@
 import type { ChannelWrapper } from 'amqp-connection-manager';
 import { connect } from 'amqp-connection-manager';
 import type { Channel } from 'amqplib';
+import { isObject } from 'smob';
 import type {
     ConsumeContext,
     ConsumeHandlers,
@@ -63,8 +64,8 @@ function guard(setup: (channel: Channel) => Promise<unknown>) {
 function failure(channel: ChannelWrapper) : Promise<never> {
     const promise = new Promise<never>((_resolve, reject) => {
         // ponytail: the listener stays, so setup errors after a reconnect are swallowed instead of crashing the process
-        channel.on('error', (err: Error & { code?: unknown }) => {
-            if (typeof err.code === 'number') {
+        channel.on('error', (err: unknown) => {
+            if (isObject(err) && typeof err.code === 'number') {
                 reject(err);
             }
         });
