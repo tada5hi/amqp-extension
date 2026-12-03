@@ -288,12 +288,20 @@ export class Client {
      */
     protected async withPublishChannel<T>(timeout: number, run: (timeout: number) => Promise<T>) : Promise<T> {
         const started = Date.now();
-        const release = await this.publishChannelLimiter.acquire(timeout);
+
+        // a free slot is taken synchronously, so the channel opens in the publish() call
+        // itself, as without a limit; only a publish that has to wait awaits one
+        let release = this.publishChannelLimiter.tryAcquire();
+        const waited = !release;
+
+        if (!release) {
+            release = await this.publishChannelLimiter.acquire(timeout);
+        }
 
         try {
             // closed while this publish waited for a slot: reject it like a pending
             // publish (CHANNEL_CLOSED), without opening a channel on the closed connection
-            if (closed.has(this.connection)) {
+            if (waited && closed.has(this.connection)) {
                 throw ClientError.channelClosed();
             }
 

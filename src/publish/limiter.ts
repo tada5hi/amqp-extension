@@ -16,24 +16,22 @@ export class PublishChannelLimiter implements IPublishChannelLimiter {
         }
     }
 
+    tryAcquire() : (() => void) | undefined {
+        if (this.active >= this.limit) {
+            return undefined;
+        }
+
+        this.active++;
+
+        return this.createRelease();
+    }
+
     acquire(timeout: number) : Promise<() => void> {
         return new Promise((resolve, reject) => {
-            const grant = () => {
-                let released = false;
+            const release = this.tryAcquire();
 
-                resolve(() => {
-                    if (released) {
-                        return;
-                    }
-
-                    released = true;
-                    this.release();
-                });
-            };
-
-            if (this.active < this.limit) {
-                this.active++;
-                grant();
+            if (release) {
+                resolve(release);
 
                 return;
             }
@@ -41,7 +39,8 @@ export class PublishChannelLimiter implements IPublishChannelLimiter {
             let timer : ReturnType<typeof setTimeout> | undefined;
             const waiter = () => {
                 clearTimeout(timer);
-                grant();
+                // the releasing publish handed its slot over, active stays
+                resolve(this.createRelease());
             };
 
             this.waiting.push(waiter);
@@ -53,6 +52,19 @@ export class PublishChannelLimiter implements IPublishChannelLimiter {
                 }, timeout);
             }
         });
+    }
+
+    protected createRelease() : () => void {
+        let released = false;
+
+        return () => {
+            if (released) {
+                return;
+            }
+
+            released = true;
+            this.release();
+        };
     }
 
     protected release() {

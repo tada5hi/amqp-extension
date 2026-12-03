@@ -40,6 +40,11 @@ export type PublishContext = {
  */
 export interface IPublishChannelLimiter {
     /**
+     * Take a slot if one is free right now and return its release function, else undefined.
+     */
+    tryAcquire(): (() => void) | undefined;
+
+    /**
      * Resolve with a release function once a slot is free.
      * Reject with ClientError (PUBLISH_TIMEOUT) when none is free within `timeout` ms (0: wait without limit).
      */
