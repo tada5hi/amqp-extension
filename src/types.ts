@@ -2,7 +2,7 @@ import type { AmqpConnectionManagerOptions, connect } from 'amqp-connection-mana
 import type { Options } from 'amqplib';
 import type { ConsumeOptions } from './consume';
 import type { Exchange } from './exchange';
-import type { PublishOptions } from './publish';
+import type { IPublishChannelLimiter, PublishOptions } from './publish';
 
 export type Connection = ReturnType<typeof connect>;
 export type ConnectionOptions = Options.Connect | string;
@@ -18,4 +18,18 @@ export type ClientContext = {
     exchange?: Exchange,
     publishOptions?: PublishOptions,
     consumeOptions?: ConsumeOptions,
+    /**
+     * How many publish channels (one per message) the client and its of() siblings open at once;
+     * further publishes wait for a free one, within their timeout. Keep it below the broker's
+     * channel_max (2047 per connection by default), which also counts the consume channels.
+     *
+     * Default: 128 (PUBLISH_CHANNEL_MAX)
+     */
+    publishChannelMax?: number,
+    /**
+     * Bounds the publish channels instead of a new PublishChannelLimiter of publishChannelMax,
+     * e.g. to share one limit between Clients on the same connection.
+     * of() passes its own, so siblings share it.
+     */
+    publishChannelLimiter?: IPublishChannelLimiter,
 };

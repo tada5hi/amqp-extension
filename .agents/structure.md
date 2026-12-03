@@ -27,7 +27,9 @@ amqp-extension/
 │   │   ├── types.ts          # Exchange, ExchangeOptions
 │   │   └── utils.ts          # isDefaultExchange()
 │   ├── publish/
-│   │   └── types.ts          # PublishOptions, PublishContext
+│   │   ├── constants.ts      # PUBLISH_TIMEOUT, PUBLISH_CHANNEL_MAX
+│   │   ├── limiter.ts        # PublishChannelLimiter: FIFO slots bounding open publish channels
+│   │   └── types.ts          # PublishOptions, PublishContext, IPublishChannelLimiter
 │   └── queue/
 │       ├── types.ts          # QueueOptions (x-* queue arguments), Topology (@internal)
 │       └── utils.ts          # QueueArguments map, planTopology() (pure), assertTopology() (internal)
@@ -57,7 +59,7 @@ amqp-extension/
 | `src/utils.ts`    | `mergeOptions`: deep merge where the call-site options win                                          |
 | `src/consume/`    | Consume option and handler types, `$any` fallback key, `handleMessage` (dispatch + ack/nack policy) |
 | `src/errors/`     | Error tree on `@ebec/core`, `ErrorCode`, internal `toError()`                                      |
-| `src/publish/`    | Publish option/context types (`amqplib` `Options.Publish` & `QueueOptions`, plus `timeout`)           |
+| `src/publish/`    | Publish option/context types (`amqplib` `Options.Publish` & `QueueOptions`, plus `timeout`), defaults, `PublishChannelLimiter` |
 | `src/queue/`      | `QueueOptions` (flat on consume/publish options) plus topology planning/declaration for every exchange kind |
 | `src/exchange/`   | `ExchangeType` enum, `Exchange` shape, default-exchange detection                                  |
 

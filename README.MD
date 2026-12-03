@@ -297,7 +297,7 @@ const client = new Client({
 | `retry` | consume | none | `{ maxAttempts?, delay? }`: retry messages whose handler threw (see [Retry & redelivery](#retry--redelivery)) |
 | `onError` | consume | none | `(error, message) => void \| Promise<void>`, called when a handler threw or none matched (also with `noAck`). A call-site `onError` replaces the client default |
 | Queue options | both | none | `queueType`, `deliveryLimit`, `deadLetterExchange`, `deadLetterRoutingKey`, `messageTtl`, `maxLength`, `singleActiveConsumer` (see below) |
-| `timeout` | publish | none | Milliseconds to wait for the broker to take the message before rejecting with a `ClientError` (`PUBLISH_TIMEOUT`), e.g. while it is unreachable. Without it the call waits for the reconnect |
+| `timeout` | publish | `30_000` | Milliseconds to wait for the broker to confirm the message before rejecting with a `ClientError` (`PUBLISH_TIMEOUT`), e.g. while it is unreachable or every publish channel is in use. `0` waits without limit (e.g. for the reconnect) |
 
 ### Queue options
 
@@ -339,7 +339,9 @@ await client.publish('<queue>', { foo: 'bar' }, queueOptions);
 | Export | Kind | Purpose |
 |---|---|---|
 | `Client` | class | `publish()`, `consume()`, `of()`, `close()`, `[Symbol.asyncDispose]()`, plus the underlying `connection` |
-| `ClientContext` | type | Constructor input: `connection` / `connectionOptions`, `connectionManagerOptions`, `exchange`, `publishOptions`, `consumeOptions` |
+| `ClientContext` | type | Constructor input: `connection` / `connectionOptions`, `connectionManagerOptions`, `exchange`, `publishOptions`, `consumeOptions`, `publishChannelMax`, `publishChannelLimiter` |
+| `PublishChannelLimiter`, `IPublishChannelLimiter` | class, interface | Bounds the publish channels open at once (FIFO slots); pass one as `publishChannelLimiter` to share a limit between clients |
+| `PUBLISH_TIMEOUT`, `PUBLISH_CHANNEL_MAX` | constant | Defaults of the `timeout` publish option (30 s) and of `publishChannelMax` (128) |
 | `ExchangeType` | enum | `direct` (the default exchange without a `name`), `topic`, `fanout`, `headers` |
 | `ConsumeHandlers` | type | Map from message `type` to handler, with the `$any` fallback key |
 | `Consumer` | type | Resolved by `consume()`: `cancel()` and `[Symbol.asyncDispose]()` |
@@ -356,7 +358,8 @@ await client.publish('<queue>', { foo: 'bar' }, queueOptions);
 
 - **Close the client when you are done:** `await client.close()`. It closes the shared connection, so every `of()` sibling stops too. Nothing is closed automatically on `SIGINT`; hook it into your app's shutdown, e.g. `process.once('SIGTERM', () => client.close())`. For scoped code (scripts, jobs, tests) use `await using client = new Client(...)`: the client closes when the scope ends, also on a throw. Disposal runs at scope exit, not on a signal, and like `close()` it closes the shared connection, so use it on the root client rather than on `of()` siblings.
 - **Broker errors reject the call.** If the broker rejects the setup, e.g. `PRECONDITION_FAILED` for a queue re-declared with different queue options or `ACCESS_REFUSED` for a queue that is already consumed exclusively, `publish()` / `consume()` reject with a `BrokerError` (the amqplib error is its `cause`). Only that channel closes; the connection stays up. A connection that merely drops during the call is not an error: the call completes after the reconnect (`publish` is bounded by its `timeout` option).
-- **Calls after `close()` reject** with a `ClientError` (`CLIENT_CLOSED`), also on `of()` siblings.
+- **Each publish uses its own channel, at most `publishChannelMax` at once** (default 128, shared by `of()` siblings). Further publishes wait for a free channel within their `timeout`, so a burst of publishes cannot exceed the broker's `channel_max` (2047 per connection by default, also counting the consume channels). Keep the limit below it when you raise it; it must be a positive integer (`RangeError` otherwise). Separate `Client`s on one injected connection each get their own limit unless they share one `publishChannelLimiter: new PublishChannelLimiter(n)`.
+- **Calls after `close()` reject** with a `ClientError` (`CLIENT_CLOSED`), also on `of()` siblings. A publish still waiting for a free channel when the client closes rejects like any pending publish (`CHANNEL_CLOSED`).
 - **A consumer cancelled by the broker stays cancelled**, e.g. when its queue is deleted. Call `consume()` again after re-creating the queue.
 - **Invalid input rejects before anything touches the broker:** an empty queue name on the default exchange, a named exchange type without a `name`, or an empty routing key when publishing to a named exchange, with a `TopologyError`.
 - **Unconsumed fanout/topic messages are dropped**, unless `consume` passes `queue` and has declared it at least once. Without it, named exchanges bind an exclusive, auto-deleted queue per `consume` call, which lives only as long as that consumer.

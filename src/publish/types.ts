@@ -21,10 +21,11 @@ export type RepublishOptions = PublishProperties;
 export type PublishOptions = PublishProperties & QueueOptions & {
     /**
      * Reject with ClientError (PUBLISH_TIMEOUT) when the message is not
-     * handed to the broker within this many milliseconds, e.g. while the
-     * broker is unreachable and the connection manager is reconnecting.
+     * confirmed by the broker within this many milliseconds, e.g. while the
+     * broker is unreachable and the connection manager is reconnecting, or
+     * while every publish channel is in use. 0 waits without limit.
      *
-     * Default: undefined (wait for the reconnect)
+     * Default: 30_000 (PUBLISH_TIMEOUT)
      */
     timeout?: number
 };
@@ -33,3 +34,19 @@ export type PublishContext = {
     data: any,
     options?: PublishOptions,
 };
+
+/**
+ * Bounds how many publish channels are open at once.
+ */
+export interface IPublishChannelLimiter {
+    /**
+     * Take a slot if one is free right now and return its release function, else undefined.
+     */
+    tryAcquire(): (() => void) | undefined;
+
+    /**
+     * Resolve with a release function once a slot is free.
+     * Reject with ClientError (PUBLISH_TIMEOUT) when none is free within `timeout` ms (0: wait without limit).
+     */
+    acquire(timeout: number): Promise<() => void>;
+}
