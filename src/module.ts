@@ -92,6 +92,9 @@ export class Client {
     protected readonly publishChannelLimiter: IPublishChannelLimiter;
 
     constructor(ctx: ClientContext) {
+        // first: an invalid publishChannelMax throws before a connection exists that nobody could close
+        this.publishChannelLimiter = ctx.publishChannelLimiter ??
+            new PublishChannelLimiter(ctx.publishChannelMax ?? PUBLISH_CHANNEL_MAX);
         this.connection = ctx.connection ?? connect(ctx.connectionOptions, ctx.connectionManagerOptions);
         this.publishOptions = ctx.publishOptions || {};
         this.consumeOptions = ctx.consumeOptions || {};
@@ -99,8 +102,6 @@ export class Client {
             type: ExchangeType.DIRECT,
             name: '',
         };
-        this.publishChannelLimiter = ctx.publishChannelLimiter ??
-            new PublishChannelLimiter(ctx.publishChannelMax ?? PUBLISH_CHANNEL_MAX);
     }
 
     of(exchange: Exchange) : Client {
