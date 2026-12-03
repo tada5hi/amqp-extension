@@ -21,10 +21,11 @@ export type RepublishOptions = PublishProperties;
 export type PublishOptions = PublishProperties & QueueOptions & {
     /**
      * Reject with ClientError (PUBLISH_TIMEOUT) when the message is not
-     * handed to the broker within this many milliseconds, e.g. while the
-     * broker is unreachable and the connection manager is reconnecting.
+     * confirmed by the broker within this many milliseconds, e.g. while the
+     * broker is unreachable and the connection manager is reconnecting, or
+     * while every publish channel is in use. 0 waits without limit.
      *
-     * Default: undefined (wait for the reconnect)
+     * Default: 30_000 (PUBLISH_TIMEOUT)
      */
     timeout?: number
 };

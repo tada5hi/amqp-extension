@@ -18,4 +18,25 @@ export type ClientContext = {
     exchange?: Exchange,
     publishOptions?: PublishOptions,
     consumeOptions?: ConsumeOptions,
+    /**
+     * How many publish channels (one per message) the client and its of() siblings open at once;
+     * further publishes wait for a free one, within their timeout. Keep it below the broker's
+     * channel_max (2047 per connection by default), which also counts the consume channels.
+     *
+     * Default: 128 (PUBLISH_CHANNEL_LIMIT)
+     */
+    maxPublishChannels?: number,
+};
+
+/**
+ * Bounds how many operations run at once.
+ *
+ * @internal
+ */
+export type Limiter = {
+    /**
+     * Resolve with a release function once a slot is free.
+     * Reject with ClientError (PUBLISH_TIMEOUT) when none is free within `timeout` ms (0: wait without limit).
+     */
+    acquire: (timeout: number) => Promise<() => void>,
 };

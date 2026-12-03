@@ -43,7 +43,7 @@ Every setup function is wrapped in `guard()` (`src/module.ts`), which attaches a
 
 ### 5. One channel per publish
 
-`publish` opens a channel and queues the message right away (`ChannelWrapper.publish`): it is sent only after the setup ran, the per-message `timeout` option bounds it during an outage, and `close()` rejects it. The publish is raced against `failure()`, and the channel is closed in `finally` (not awaited, as in `consume`). That is self-healing and needs no shared state. A long-lived publish channel is deliberately avoided: under amqp-connection-manager 5 one rejected declaration would disable it until the connection reconnects. `ponytail:` ceiling: throughput (and the per-connection channel limit, ~2047 concurrent publishes). A shared publish channel was prototyped for #470 and dropped: one bad publish (e.g. an invalid `expiration`) closed it for every concurrent publish, declaring once per connection lost messages to a queue deleted behind the client, and its retry made delivery at-least-once.
+`publish` opens a channel and queues the message right away (`ChannelWrapper.publish`): it is sent only after the setup ran, the per-message `timeout` option (default 30 s, `PUBLISH_TIMEOUT`; `0` disables it) bounds it, and `close()` rejects it. At most `maxPublishChannels` (default 128, `PUBLISH_CHANNEL_LIMIT`) publish and republish channels are open at once per client and its `of()` siblings (`createLimiter`, `src/utils.ts`); the wait for a slot counts against the timeout. Without the bound, a burst beyond the broker's `channel_max` (2047) never opened the excess channels and those publishes never settled (PrivateAIM/hub#2100). A slot is freed when `close()` is called, not when it settles. The publish is raced against `failure()`, and the channel is closed in `finally` (not awaited, as in `consume`). That is self-healing and needs no shared state. A long-lived publish channel is deliberately avoided: under amqp-connection-manager 5 one rejected declaration would disable it until the connection reconnects. `ponytail:` ceiling: throughput. A shared publish channel was prototyped for #470 and dropped: one bad publish (e.g. an invalid `expiration`) closed it for every concurrent publish, declaring once per connection lost messages to a queue deleted behind the client, and its retry made delivery at-least-once.
 
 ## Design Patterns
 
@@ -86,8 +86,9 @@ publish(to, data, options?)
   1. Merge options with client publishOptions
   2. Serialize: Buffer as-is · string → utf-8 · anything else → JSON.stringify
   3. planTopology (validation, throws before any channel exists)
-  4. createChannel({ setup: guard(assertTopology) }); the message is queued right away (sent after setup)
-  5. race(channel.publish(exchange.name || '', to, buffer, options), failure()) → boolean; close channel (finally)
+  4. Wait for a publish channel slot (maxPublishChannels), within the timeout (default 30 s)
+  5. createChannel({ setup: guard(assertTopology) }); the message is queued right away (sent after setup)
+  6. race(channel.publish(exchange.name || '', to, buffer, { ...options, timeout: rest }), failure()) → boolean; close channel and free the slot (finally)
 
 consume(from, options?, handlers)
   1. Merge options with client consumeOptions
@@ -120,3 +121,4 @@ consume(from, options?, handlers)
 | `exchange`          | `{ type, name?, options? }`. Defaults to the default exchange   |
 | `publishOptions`    | Defaults merged into every `publish`                           |
 | `consumeOptions`    | Defaults merged into every `consume`. Extra fields: `requeueOnFailure`, `prefetchCount`, `queue` and the `QueueOptions` |
+| `maxPublishChannels` | Publish channels open at once, shared with `of()` siblings (default 128) |

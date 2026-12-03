@@ -21,9 +21,10 @@ import { toError } from './errors/utils';
 import type { Exchange } from './exchange';
 import { ExchangeType } from './exchange';
 import type { PublishContext, PublishOptions, RepublishOptions } from './publish';
+import { PUBLISH_CHANNEL_LIMIT, PUBLISH_TIMEOUT } from './publish';
 import { assertTopology, planTopology } from './queue/utils';
-import type { ClientContext, Connection } from './types';
-import { mergeOptions } from './utils';
+import type { ClientContext, Connection, Limiter } from './types';
+import { createLimiter, mergeOptions } from './utils';
 
 // connections closed through Client.close(), shared by of() siblings
 const closed = new WeakSet<Connection>();
@@ -80,6 +81,13 @@ export class Client {
 
     protected exchange: Exchange;
 
+    /**
+     * Bounds the channels publish() and republish() open at once, shared with of() siblings.
+     *
+     * @internal
+     */
+    protected publishChannels: Limiter;
+
     constructor(ctx: ClientContext) {
         this.connection = ctx.connection ?? connect(ctx.connectionOptions, ctx.connectionManagerOptions);
         this.publishOptions = ctx.publishOptions || {};
@@ -88,15 +96,20 @@ export class Client {
             type: ExchangeType.DIRECT,
             name: '',
         };
+        this.publishChannels = createLimiter(ctx.maxPublishChannels ?? PUBLISH_CHANNEL_LIMIT);
     }
 
     of(exchange: Exchange) : Client {
-        return new Client({
+        const client = new Client({
             connection: this.connection,
             publishOptions: this.publishOptions,
             consumeOptions: this.consumeOptions,
             exchange,
         });
+
+        client.publishChannels = this.publishChannels;
+
+        return client;
     }
 
     /**
@@ -248,20 +261,38 @@ export class Client {
     protected async republish(queue: string, content: Buffer, options: RepublishOptions) : Promise<void> {
         this.assertOpen();
 
-        const channel = this.connection.createChannel();
-
         // bounded, so a broker outage reaches the requeue nack instead of hanging cancel()
-        const published = channel.publish('', queue, content, { ...options, timeout: 30_000 });
+        await this.withPublishChannel(PUBLISH_TIMEOUT, async (timeout) => {
+            const channel = this.connection.createChannel();
 
-        published.catch(noop);
+            const published = channel.publish('', queue, content, { ...options, timeout });
+
+            published.catch(noop);
+
+            try {
+                // failure() also listens for the channel's errors: without a listener, a connection
+                // lost while the channel opens surfaces as an unhandled rejection
+                await Promise.race([published, failure(channel)]);
+            } finally {
+                // not awaited, see consume()
+                channel.close().catch(noop);
+            }
+        });
+    }
+
+    /**
+     * Run a publish once a publish channel slot is free: an unbounded burst of channels
+     * exceeds the broker's channel_max, and the channels beyond it never open.
+     * The time spent waiting counts against the timeout (0: no limit); the rest is passed on.
+     */
+    protected async withPublishChannel<T>(timeout: number, run: (timeout: number) => Promise<T>) : Promise<T> {
+        const started = Date.now();
+        const release = await this.publishChannels.acquire(timeout);
 
         try {
-            // failure() also listens for the channel's errors: without a listener, a connection
-            // lost while the channel opens surfaces as an unhandled rejection
-            await Promise.race([published, failure(channel)]);
+            return await run(timeout > 0 ? Math.max(1, timeout - (Date.now() - started)) : 0);
         } finally {
-            // not awaited, see consume()
-            channel.close().catch(noop);
+            release();
         }
     }
 
@@ -313,20 +344,22 @@ export class Client {
                 content = Buffer.from(json, 'utf-8');
             }
 
-            // ponytail: one channel per publish (self-healing, no shared state), reuse channels when throughput matters
-            const channel = this.connection.createChannel({ setup: guard((ch: Channel) => assertTopology(ch, topology)) });
+            return await this.withPublishChannel(options.timeout ?? PUBLISH_TIMEOUT, async (timeout) => {
+                // ponytail: one channel per publish (self-healing, no shared state), reuse channels when throughput matters
+                const channel = this.connection.createChannel({ setup: guard((ch: Channel) => assertTopology(ch, topology)) });
 
-            // queued right away: sent once the setup ran, bounded by options.timeout, rejected by close()
-            const published = channel.publish(this.exchange.name || '', ctx.to, content, options);
+                // queued right away: sent once the setup ran, bounded by the timeout, rejected by close()
+                const published = channel.publish(this.exchange.name || '', ctx.to, content, { ...options, timeout });
 
-            published.catch(noop);
+                published.catch(noop);
 
-            try {
-                return await Promise.race([published, failure(channel)]);
-            } finally {
-                // not awaited, see consume()
-                channel.close().catch(noop);
-            }
+                try {
+                    return await Promise.race([published, failure(channel)]);
+                } finally {
+                    // not awaited, see consume()
+                    channel.close().catch(noop);
+                }
+            });
         } catch (e) {
             throw toError(e);
         }
