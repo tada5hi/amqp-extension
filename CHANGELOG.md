@@ -75,6 +75,14 @@
 
 * allways close channel after publishing ([a9b300f](https://github.com/Tada5hi/amqp-extension/commit/a9b300f6ab64d176a656cf9fc485f31a36168a7f))
 
+## [5.2.1](https://github.com/tada5hi/amqp-extension/compare/v5.2.0...v5.2.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** bump tada5hi/monoship from 2.2.1 to 2.4.0 ([#502](https://github.com/tada5hi/amqp-extension/issues/502)) ([3115f2b](https://github.com/tada5hi/amqp-extension/commit/3115f2b2dc46c4cde6658e59c56022b7aa7f854c))
+* **deps:** bump the minorandpatch group across 1 directory with 8 updates ([#503](https://github.com/tada5hi/amqp-extension/issues/503)) ([e0e6e31](https://github.com/tada5hi/amqp-extension/commit/e0e6e31a95ddaf9fdcc84057c7df09baa02d6e90))
+
 ## [5.2.0](https://github.com/tada5hi/amqp-extension/compare/v5.1.2...v5.2.0) (2026-12-03)
 
 
