@@ -254,6 +254,8 @@ Pass `queue` per call rather than in the client's `consumeOptions`: a default ap
 | `BrokerError` | `BROKER_REJECTED`, with the AMQP reply code as `replyCode` |
 | `SerializationError` | `SERIALIZATION_FAILED` |
 
+The client recognizes broker replies by the numeric `code`, `classId` and `methodId` fields from amqplib. Other errors with a numeric `code`, such as a `DataCloneError`, keep their original details on `cause`.
+
 ```typescript
 import { BrokerError, ClientError, ErrorCode } from 'amqp-extension';
 

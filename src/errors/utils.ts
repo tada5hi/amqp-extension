@@ -10,6 +10,14 @@ import { BrokerError } from './broker';
 import { ClientError } from './client';
 import type { AmqpReplyError } from './types';
 
+function isAmqpReplyError(error: Error) : error is AmqpReplyError {
+    const reply = error as Partial<AmqpReplyError>;
+
+    return typeof reply.code === 'number' &&
+        typeof reply.classId === 'number' &&
+        typeof reply.methodId === 'number';
+}
+
 /**
  * Map anything thrown below the Client (amqplib, amqp-connection-manager) onto the error tree.
  */
@@ -22,8 +30,8 @@ export function toError(e: unknown) : AmqpExtensionError {
         return new AmqpExtensionError({ message: String(e), cause: e });
     }
 
-    if (typeof (e as Partial<AmqpReplyError>).code === 'number') {
-        return BrokerError.fromAmqp(e as AmqpReplyError);
+    if (isAmqpReplyError(e)) {
+        return BrokerError.fromAmqp(e);
     }
 
     // ponytail: amqp-connection-manager's errors carry no class or code, only these messages;

@@ -82,14 +82,33 @@ describe('src/errors', () => {
             expect(toError(error)).toBe(error);
         });
 
-        it('should wrap an error with a numeric reply code as BrokerError', () => {
-            const cause = Object.assign(new Error('403 (ACCESS-REFUSED)'), { code: 403 });
+        it('should wrap an AMQP reply as BrokerError', () => {
+            const cause = Object.assign(new Error('403 (ACCESS-REFUSED)'), {
+                code: 403,
+                classId: 60,
+                methodId: 20,
+            });
 
             expect(toError(cause)).toMatchObject({
                 constructor: BrokerError,
                 replyCode: 403,
+                classId: 60,
+                methodId: 20,
                 cause,
             });
+        });
+
+        it.each([
+            new DOMException('Could not clone handler', 'DataCloneError'),
+            Object.assign(new Error('Local failure'), { code: 403 }),
+            Object.assign(new Error('Missing method'), { code: 403, classId: 60 }),
+            Object.assign(new Error('Missing class'), { code: 403, methodId: 20 }),
+        ])('should keep a numeric code without AMQP reply fields on the cause: %s', (cause) => {
+            const error = toError(cause);
+
+            expect(error.constructor).toBe(AmqpExtensionError);
+            expect(error.message).toBe(cause.message);
+            expect(error.cause).toBe(cause);
         });
 
         it('should map the connection manager timeout and close errors', () => {
