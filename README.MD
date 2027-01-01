@@ -100,6 +100,9 @@ The package is ESM-only and requires Node.js `>=22`.
 
 ## Usage
 
+In CommonJS on Node.js 22.12 or later, use `const { Client } = require('amqp-extension')`.
+On earlier Node.js 22 releases, use `const { Client } = await import('amqp-extension')` inside an async function.
+
 ### Client
 
 A `Client` owns one connection and is bound to one exchange. Leave out `exchange` (or pass a `direct` one without a `name`) to use the **default exchange**, which routes each message straight to the queue named in the call. A `direct` exchange with a `name` is a named exchange like `topic`, `fanout` and `headers`.

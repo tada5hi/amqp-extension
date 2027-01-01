@@ -74,7 +74,7 @@ build(deps-dev): bump vitest to v5
 | `dist/index.d.mts`   | Type declarations |
 | `dist/index.mjs.map` | Sourcemap         |
 
-`package.json` `files` publishes only `dist/`. `exports` exposes `.` (types + import) and `./package.json`.
+`package.json` `files` publishes only `dist/`. `exports` exposes `.` (types + import + default) and `./package.json`.
 
 ## Release Process
 

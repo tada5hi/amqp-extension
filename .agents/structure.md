@@ -83,10 +83,13 @@ amqp-extension/
         "./package.json": "./package.json",
         ".": {
             "types": "./dist/index.d.mts",
-            "import": "./dist/index.mjs"
+            "import": "./dist/index.mjs",
+            "default": "./dist/index.mjs"
         }
     }
 }
 ```
 
-There is no `require` condition. Everything re-exported from `src/index.ts` is public API. `src/utils.ts` (`mergeOptions`), `src/consume/utils.ts` (`handleMessage`), `src/errors/utils.ts` (`toError`) and `src/queue/utils.ts` (`planTopology`, `assertTopology`) are **not** re-exported and stay internal. `Topology` lives in `src/queue/types.ts` but is `@internal`, so it is stripped from `dist/index.d.mts`.
+The `default` condition lets CommonJS load the same ESM bundle with `require()` on Node.js 22.12+. Keep the module graph free of top-level `await` so it can load synchronously.
+
+Everything re-exported from `src/index.ts` is public API. `src/utils.ts` (`mergeOptions`), `src/consume/utils.ts` (`handleMessage`), `src/errors/utils.ts` (`toError`) and `src/queue/utils.ts` (`planTopology`, `assertTopology`) are **not** re-exported and stay internal. `Topology` lives in `src/queue/types.ts` but is `@internal`, so it is stripped from `dist/index.d.mts`.
